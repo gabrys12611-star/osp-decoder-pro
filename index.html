@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>OSP Decoder PRO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:#fff;font-family:Arial,sans-serif}
+header{padding:24px;background:#1e293b;border-bottom:3px solid #f97316}
+h1{margin:0;color:#f97316;font-size:26px}
+main{max-width:1000px;margin:auto;padding:16px}
+.panel{background:#1e293b;padding:20px;border-radius:16px;margin-bottom:16px}
+.lcd{background:#b8db45;color:#203000;padding:25px;border-radius:8px;text-align:center;font-family:monospace;font-size:32px}
+button,input{width:100%;padding:14px;margin:6px 0;border:0;border-radius:8px}
+button{background:#2563eb;color:white;font-weight:bold;cursor:pointer}
+meter{width:100%;height:28px}
+small{color:#94a3b8}
+.event{padding:12px;border-bottom:1px solid #475569}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🚒 OSP Decoder PRO</h1>
+<p>Wersja 1.0 | Laboratorium audio</p>
+</header>
+
+<main>
+
+<div class="panel">
+<h2>Status programu</h2>
+<p style="color:#4ade80">● TRYB TESTOWY</p>
+<div class="lcd" id="display">--------</div>
+<p id="status">Oczekiwanie na nagranie</p>
+
+<h3>Poziom sygnału audio</h3>
+<meter id="level" min="0" max="100" value="0"></meter>
+
+<h3>Próg Trigger</h3>
+<input type="range" min="0" max="100" value="30"
+oninput="document.getElementById('threshold').textContent=this.value">
+<p>Próg: <span id="threshold">30</span>%</p>
+</div>
+
+<div class="panel">
+<h2>Analizator audio</h2>
+<input type="file" id="audioFile" accept="audio/*">
+<button onclick="analyze()">Analizuj nagranie testowe</button>
+<small>Analiza poziomu dźwięku, bez dekodowania rzeczywistych alarmów.</small>
+</div>
+
+<div class="panel">
+<h2>Symulator zdarzeń</h2>
+<button onclick="testEvent('Test 1')">Zdarzenie testowe 1</button>
+<button onclick="testEvent('Test 2')">Zdarzenie testowe 2</button>
+<button onclick="testEvent('Test 3')">Zdarzenie testowe 3</button>
+</div>
+
+<div class="panel">
+<h2>Historia zdarzeń</h2>
+<div id="history"></div>
+<button onclick="clearHistory()">Wyczyść historię</button>
+</div>
+
+</main>
+
+<script>
+let historyData = JSON.parse(localStorage.getItem('ospTests') || '[]');
+
+function render(){
+ const list=document.getElementById('history');
+ list.replaceChildren();
+ historyData.forEach(e=>{
+  const div=document.createElement('div');
+  div.className='event';
+  div.textContent=e.name+' | '+e.date;
+  list.appendChild(div);
+ });
+}
+
+function testEvent(name){
+ document.getElementById('display').textContent='TEST';
+ document.getElementById('status').textContent=name;
+ historyData.unshift({
+ name:name,
+ date:new Date().toLocaleString('pl-PL')
+ });
+ localStorage.setItem('ospTests',JSON.stringify(historyData));
+ render();
+}
+
+function clearHistory(){
+ historyData=[];
+ localStorage.removeItem('ospTests');
+ render();
+}
+
+async function analyze(){
+ const file=document.getElementById('audioFile').files[0];
+ if(!file){
+  alert('Wybierz nagranie audio');
+  return;
+ }
+ const status=document.getElementById('status');
+ let ctx;
+ try{
+  ctx=new AudioContext();
+  const buffer=await ctx.decodeAudioData(await file.arrayBuffer());
+  const samples=buffer.getChannelData(0);
+  let sum=0;
+  for(let i=0;i<samples.length;i++){
+   sum+=samples[i]*samples[i];
+  }
+  const rms=Math.sqrt(sum/samples.length);
+  const level=Math.min(100,Math.round(rms*100));
+  document.getElementById('level').value=level;
+  document.getElementById('display').textContent='AUDIO';
+  status.textContent='Poziom RMS: '+level+'%';
+ }catch(e){
+  status.textContent='Nie można odczytać nagrania';
+ }finally{
+  if(ctx) await ctx.close();
+ }
+}
+
+render();
+</script>
+</body>
+</html>
